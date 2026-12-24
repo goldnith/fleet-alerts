@@ -79,3 +79,15 @@ These have sensible defaults and normally need no change (edit in `notify.mjs` o
 
 ## Checking the logic yourself
 `npm install` then `npm test` runs the offline tests (no internet or keys needed).
+
+---
+
+## Reliable 5-minute trigger (already configured)
+GitHub's built-in `schedule` is best-effort and can skip for hours. The hosted
+Fleet Console Netlify site (`stellar-daffodil-091998.netlify.app`) includes a
+scheduled function `trigger-alerts` (`netlify/functions/trigger-alerts.mjs`)
+that calls this repository's `Arrival alerts` workflow every 5 minutes via the
+GitHub API. It uses the Netlify environment variable `GITHUB_DISPATCH_TOKEN`
+(a GitHub token with Actions write access) and optional `GITHUB_REPO`,
+`GITHUB_WORKFLOW`, `GITHUB_REF` overrides. The GitHub cron stays enabled as a
+backup. Redeloying the Netlify site from the Fleet Console folder preserves it.
