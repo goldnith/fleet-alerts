@@ -89,5 +89,5 @@ scheduled function `trigger-alerts` (`netlify/functions/trigger-alerts.mjs`)
 that calls this repository's `Arrival alerts` workflow every 5 minutes via the
 GitHub API. It uses the Netlify environment variable `GITHUB_DISPATCH_TOKEN`
 (a GitHub token with Actions write access) and optional `GITHUB_REPO`,
-`GITHUB_WORKFLOW`, `GITHUB_REF` overrides. The GitHub cron stays enabled as a
-backup. Redeloying the Netlify site from the Fleet Console folder preserves it.
+`GITHUB_WORKFLOW`, `GITHUB_REF` overrides. The function also makes one small `.keepalive` commit early each month so GitHub does not pause the workflow after 60 days of inactivity. The GitHub cron stays enabled as a
+backup. Redeploying the Netlify site from the Fleet Console folder preserves it.
