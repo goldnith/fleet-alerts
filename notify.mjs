@@ -191,7 +191,7 @@ async function main() {
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', publicKey, process.env.VAPID_PRIVATE_KEY);
 
   const sendPush = (subscription, payload, options) => webpush.sendNotification(subscription, payload, options);
-  if (process.env.TEST_PUSH === 'true' || process.env.TEST_PUSH === '1' || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+  if (process.env.TEST_PUSH === 'true' || process.env.TEST_PUSH === '1') {
     const summary = await sendTestAlert({ db, sendPush });
     console.log('Test alert complete:', JSON.stringify(summary));
     return;
