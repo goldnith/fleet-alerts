@@ -1,5 +1,5 @@
 // Offline tests for the alert sender: node test.mjs
-import { run, computeAlerts, parseShopTime, buildMessage } from './notify.mjs';
+import { run, computeAlerts, parseShopTime, buildMessage, sendTestAlert } from './notify.mjs';
 
 let pass = 0, fail = 0;
 const check = (label, cond) => { if (cond) { pass++; console.log('PASS:', label); } else { fail++; console.log('FAIL:', label); } };
@@ -164,6 +164,22 @@ check('message opens the right booking', m.url === './?booking=BKG-1' && m.tag =
   const db3 = fakeDb({ pushSubs: {}, bookings: {} });
   const r3 = await run({ db: db3, sendPush: makePusher(), now: NOW });
   check('empty database runs cleanly and still writes a heartbeat', r3.alerts === 0 && !!db3._data.pushState.heartbeat);
+}
+
+/* ---------- manual test alert ---------- */
+{
+  const db = fakeDb(base); const push = makePusher();
+  const before = JSON.stringify(db._data.pushState);
+  const r = await sendTestAlert({ db, sendPush: push, now: NOW });
+  check('test alert goes to every device', push.sent.length === 2 && r.delivered === 2 && r.subscribers === 2);
+  check('test alert payload is clear', push.sent[0].payload.title === 'Fleet Console test alert' && push.sent[0].payload.body.includes('Test alert'));
+  check('test alert leaves real alert state and heartbeat untouched', JSON.stringify(db._data.pushState) === before);
+}
+{
+  const deadBase = { ...base, pushSubs: { ...base.pushSubs, dead: sub('dead') } };
+  const db = fakeDb(deadBase); const push = makePusher({ 'https://push.example/dead': 410 });
+  const r = await sendTestAlert({ db, sendPush: push, now: NOW });
+  check('test alert removes expired device subscriptions', r.delivered === 2 && r.removed === 1 && !db._data.pushSubs.dead);
 }
 
 console.log(`\n=== ${pass} passed, ${fail} failed ===`);

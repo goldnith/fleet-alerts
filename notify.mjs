@@ -144,6 +144,34 @@ export async function run({ db, sendPush, now = new Date(), env = {} }) {
   return summary;
 }
 
+/** Manual test: push one "test alert" to every registered device without touching real booking state. */
+export async function sendTestAlert({ db, sendPush, now = new Date() }) {
+  const subSnap = await db.collection('pushSubs').get();
+  const subs = subSnap.docs.map((d) => ({ id: d.id, subscription: d.data().subscription }))
+    .filter((s) => s.subscription && s.subscription.endpoint);
+  const payload = JSON.stringify({
+    title: 'Fleet Console test alert',
+    body: 'Test alert — notifications are working on this device ✔',
+    tag: 'test-alert',
+    type: 'test',
+    url: './?view=bookings',
+  });
+  const dead = new Set();
+  let delivered = 0;
+  for (const s of subs) {
+    try {
+      await sendPush(s.subscription, payload, { TTL: 600, urgency: 'high' });
+      delivered++;
+    } catch (err) {
+      const code = err && err.statusCode;
+      if (code === 404 || code === 410) dead.add(s.id);        // device unsubscribed / expired
+      else console.error(`test push to ${s.id.slice(0, 8)}… failed:`, code || '', (err && err.message) || err);
+    }
+  }
+  for (const id of dead) await db.collection('pushSubs').doc(id).delete();
+  return { subscribers: subs.length, delivered, removed: dead.size };
+}
+
 async function main() {
   const [{ default: webpush }, { initializeApp, cert }, { getFirestore }] = await Promise.all([
     import('web-push'), import('firebase-admin/app'), import('firebase-admin/firestore'),
@@ -162,10 +190,14 @@ async function main() {
   if (!process.env.VAPID_PRIVATE_KEY) await fail('Missing secret VAPID_PRIVATE_KEY');
   webpush.setVapidDetails(process.env.VAPID_SUBJECT || 'mailto:admin@example.com', publicKey, process.env.VAPID_PRIVATE_KEY);
 
-  const summary = await run({
-    db, env: process.env,
-    sendPush: (subscription, payload, options) => webpush.sendNotification(subscription, payload, options),
-  });
+  const sendPush = (subscription, payload, options) => webpush.sendNotification(subscription, payload, options);
+  if (process.env.TEST_PUSH === 'true' || process.env.TEST_PUSH === '1' || process.env.GITHUB_EVENT_NAME === 'workflow_dispatch') {
+    const summary = await sendTestAlert({ db, sendPush });
+    console.log('Test alert complete:', JSON.stringify(summary));
+    return;
+  }
+
+  const summary = await run({ db, env: process.env, sendPush });
   console.log('Alert run complete:', JSON.stringify(summary));
 }
 
